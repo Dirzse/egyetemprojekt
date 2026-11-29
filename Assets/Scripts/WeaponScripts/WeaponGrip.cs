@@ -27,6 +27,11 @@ public class WeaponGrip : MonoBehaviour
              "it only goes into the hand in third person. Off = always in the hand.")]
     [SerializeField] bool onlyInThirdPerson = true;
 
+    // Used by the character select preview to hold the weapon the same way as in the game
+    public Transform Model => model != null ? model : (transform.childCount > 0 ? transform.GetChild(0) : null);
+    public HumanBodyBones Hand => hand;
+    public bool InHand => inHand;
+
     Transform originalParent;
     Vector3 originalPosition;
     Quaternion originalRotation;
@@ -73,7 +78,7 @@ public class WeaponGrip : MonoBehaviour
             {
                 Vector3 worldSize = originalParent != null ? Vector3.Scale(originalParent.lossyScale, originalScale) : originalScale;
                 model.SetParent(bone, false);
-                ApplyGrip(bone, worldSize);
+                ApplyGrip(model, bone, worldSize);
                 inHand = true;
             }
         }
@@ -87,20 +92,21 @@ public class WeaponGrip : MonoBehaviour
         }
     }
 
-    void ApplyGrip(Transform bone, Vector3 worldSize)
+    // target must already be a child of the bone
+    public void ApplyGrip(Transform target, Transform bone, Vector3 worldSize)
     {
-        model.localPosition = position;
-        model.localRotation = Quaternion.Euler(rotation);
+        target.localPosition = position;
+        target.localRotation = Quaternion.Euler(rotation);
 
         if (scale != Vector3.zero)
         {
-            model.localScale = scale;
+            target.localScale = scale;
         }
         else
         {
             // Same size as before, whatever scale the character's bones have
             Vector3 boneScale = bone.lossyScale;
-            model.localScale = new Vector3(Divide(worldSize.x, boneScale.x), Divide(worldSize.y, boneScale.y), Divide(worldSize.z, boneScale.z));
+            target.localScale = new Vector3(Divide(worldSize.x, boneScale.x), Divide(worldSize.y, boneScale.y), Divide(worldSize.z, boneScale.z));
         }
     }
 

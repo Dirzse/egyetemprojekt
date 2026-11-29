@@ -36,7 +36,8 @@ public class ThrownKnife : MonoBehaviour
         }
 
         rb.linearVelocity = velocity;
-        if (spin) rb.angularVelocity = transform.right * spinSpeed;
+        // End over end around the sideways axis of the flight (also when the model is turned with Thrown Rotation)
+        if (spin && velocity.sqrMagnitude > 0.0001f) rb.angularVelocity = Quaternion.LookRotation(velocity) * Vector3.right * spinSpeed;
         Destroy(gameObject, lifetime);
     }
 

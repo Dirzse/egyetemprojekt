@@ -14,6 +14,9 @@ public class CharacterPreviewStage : MonoBehaviour
     [SerializeField] Camera previewCamera;
     [Tooltip("Optional idle animation for the previews (used when the model has an Animator without a controller).")]
     [SerializeField] RuntimeAnimatorController previewAnimator;
+    [Tooltip("Humanoid idle clip used when a character has no idle clip of its own (e.g. Breathing Idle). Without any idle the model stands in a T-pose.")]
+    [SerializeField] AnimationClip defaultIdle;
+    [SerializeField] float animationFade = 0.25f;
 
     [Header("Framing")]
     [Tooltip("Every model is scaled to this height (meters), so different models look the same size. 0 = keep the model's own size.")]
@@ -46,8 +49,10 @@ public class CharacterPreviewStage : MonoBehaviour
 
     readonly Dictionary<CharacterData, GameObject> cache = new Dictionary<CharacterData, GameObject>();
     readonly Dictionary<GameObject, Vector3> baseScales = new Dictionary<GameObject, Vector3>();
+    readonly Dictionary<GameObject, GameObject> heldWeapons = new Dictionary<GameObject, GameObject>();
 
     GameObject currentModel;
+    CharacterData currentData;
     float yaw, targetYaw;
     float zoom = 1f, targetZoom = 1f;
     float lastInputTime;
@@ -139,6 +144,7 @@ public class CharacterPreviewStage : MonoBehaviour
     {
         if (currentModel) currentModel.SetActive(false);
         currentModel = null;
+        currentData = data;
         if (data == null || data.previewModel == null) return;
 
         if (!cache.TryGetValue(data, out GameObject model) || model == null)
@@ -148,6 +154,7 @@ public class CharacterPreviewStage : MonoBehaviour
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;   // faces the camera (+Z)
             PreparePreview(model);
+            OutfitAttachment.Dress(model.GetComponentInChildren<Animator>(), data, null, null);
             FitHeight(model);
             cache[data] = model;
             baseScales[model] = model.transform.localScale;
@@ -161,6 +168,88 @@ public class CharacterPreviewStage : MonoBehaviour
         lastInputTime = Time.time;
         popTime = 0f;
         UpdatePop();
+    }
+
+    // Puts the weapon into the right hand of the shown character (using the weapon's WeaponGrip) and starts the matching
+    // idle / emote animation. null = fists.
+    public void SetWeapon(PrimaryWeaponData weapon)
+    {
+        if (currentModel == null || currentData == null) return;
+        Animator animator = currentModel.GetComponentInChildren<Animator>();
+        if (animator == null) return;
+
+        if (heldWeapons.TryGetValue(currentModel, out GameObject old) && old != null)
+        {
+            old.SetActive(false);
+            Destroy(old);
+        }
+        heldWeapons.Remove(currentModel);
+
+        if (weapon != null && animator.isHuman)
+        {
+            // The pop effect scales the model, the grip needs the full size
+            Transform root = currentModel.transform;
+            Vector3 savedScale = root.localScale;
+            root.localScale = baseScales[currentModel];
+            GameObject held = AttachWeapon(animator, weapon);
+            root.localScale = savedScale;
+            if (held != null) heldWeapons[currentModel] = held;
+        }
+
+        WeaponCategory category = weapon != null ? weapon.category : WeaponCategory.None;
+        AnimationClip idle = currentData.GetIdle(category);
+        if (idle == null) idle = defaultIdle;
+
+        CharacterPreviewAnimator player = animator.GetComponent<CharacterPreviewAnimator>();
+        if (player == null) player = animator.gameObject.AddComponent<CharacterPreviewAnimator>();
+        AnimationClip emote = currentData.GetEmote(category);
+        Debug.Log("CharacterPreviewStage: " + currentData.characterName + " / " + (weapon != null ? weapon.displayName : "Fists") +
+                  " | idle = " + (idle != null ? idle.name : "none") + " | emote = " + (emote != null ? emote.name : "none"), this);
+        player.Play(idle, emote, currentData.GetWaitBeforeEmote(category), animationFade, weapon != null, currentData.GetRepeat(category),
+                    currentData.GetFullCircle(category), currentData.GetWaitAfterEmote(category));
+    }
+
+    GameObject AttachWeapon(Animator animator, PrimaryWeaponData weapon)
+    {
+        // The game prefab carries the grip, the select screen model may be a separate one without it
+        GameObject source = weapon.weaponPrefab != null && weapon.weaponPrefab.GetComponentInChildren<WeaponGrip>(true) != null
+            ? weapon.weaponPrefab
+            : weapon.PreviewModel;
+        if (source == null) return null;
+
+        GameObject instance = Instantiate(source);
+        foreach (MonoBehaviour behaviour in instance.GetComponentsInChildren<MonoBehaviour>(true))
+            behaviour.enabled = false;
+        foreach (Collider col in instance.GetComponentsInChildren<Collider>(true))
+            col.enabled = false;
+        foreach (Rigidbody body in instance.GetComponentsInChildren<Rigidbody>(true))
+            body.isKinematic = true;
+
+        WeaponGrip grip = instance.GetComponentInChildren<WeaponGrip>(true);
+        Transform part = grip != null && grip.Model != null ? grip.Model : instance.transform;
+        Transform bone = animator.GetBoneTransform(grip != null ? grip.Hand : HumanBodyBones.RightHand);
+        if (bone == null)
+        {
+            Destroy(instance);
+            return null;
+        }
+
+        Vector3 worldSize = part.lossyScale;
+        part.SetParent(bone, false);
+        if (grip != null)
+        {
+            grip.ApplyGrip(part, bone, worldSize);
+        }
+        else
+        {
+            part.localPosition = Vector3.zero;
+            part.localRotation = Quaternion.identity;
+            Vector3 boneScale = bone.lossyScale;
+            part.localScale = new Vector3(worldSize.x / boneScale.x, worldSize.y / boneScale.y, worldSize.z / boneScale.z);
+        }
+
+        if (part != instance.transform) Destroy(instance);
+        return part.gameObject;
     }
 
     // The preview is only a model: turn off any gameplay scripts, colliders and physics on it
@@ -177,7 +266,7 @@ public class CharacterPreviewStage : MonoBehaviour
         if (animator != null)
         {
             animator.applyRootMotion = false;
-            if (animator.runtimeAnimatorController == null && previewAnimator != null)
+            if (animator.runtimeAnimatorController == null && previewAnimator != null && defaultIdle == null)
                 animator.runtimeAnimatorController = previewAnimator;
         }
     }

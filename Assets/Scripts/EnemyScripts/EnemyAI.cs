@@ -14,6 +14,34 @@ public class EnemyAI : MonoBehaviour
     [Tooltip("Writes every hit (damage and remaining health) to the Console.")]
     public bool logDamage = true;
 
+<<<<<<< Updated upstream
+=======
+    [Header("Támadás - Általános")]
+    public float attackDamage = 15f;
+    public float attackCooldown = 1.5f;
+    public float turnToPlayerSpeed = 8f;
+
+    [Header("1. Kardos (Melee) beállítások")]
+    public float meleeRange = 2.2f;
+
+    [Header("2. Íjász (Ranged) beállítások")]
+    public GameObject projectilePrefab;   // A kilőtt nyílvessző prefabja
+    public Transform firePoint;           // Honnan induljon a lövedék (pl. íj/kéz pozíciója)
+    public float preferredRange = 12f;    // Ennél közelebb nem jön, ha rálát a játékosra
+    public float retreatRange = 5f;       // Ha ennél közelebb jössz hozzá, hátrál
+    public float projectileSpeed = 25f;
+
+    [Header("3. Creeper (Robbanó) beállítások")]
+    public float fuseStartDistance = 3f;  // Milyen közel kell érnie, hogy elkezdjen sziszegni
+    public float fuseCancelDistance = 5.5f; // Ha ennyire elfutsz, leáll a visszaszámlálás
+    public float fuseDuration = 3.5f;     // Hány mp után robban
+    public float explosionRadius = 5f;    // Robbanás hatósugara
+    public float explosionDamage = 60f;
+    public GameObject explosionEffect;    // Opcionális részecskeeffekt robbanáskor
+    [Tooltip("Size of the explosion effect (1 = as the grenade's).")]
+    public float explosionEffectScale = 1.5f;
+
+>>>>>>> Stashed changes
     [Header("Látás")]
     public float viewDistance = 15f;
     [Range(1f, 360f)] public float viewAngle = 110f;
@@ -160,8 +188,193 @@ public class EnemyAI : MonoBehaviour
     void DoChase()
     {
         roamMoving = false;
+<<<<<<< Updated upstream
         agent.speed = chaseSpeed;
         agent.SetDestination(player.position);
+=======
+        if (player == null) return;
+
+        float distToPlayer = Vector3.Distance(transform.position, player.position);
+
+        switch (enemyType)
+        {
+            case EnemyType.Melee:
+                HandleMeleeChase(distToPlayer);
+                break;
+
+            case EnemyType.Ranged:
+                HandleRangedChase(distToPlayer, canSee);
+                break;
+
+            case EnemyType.Creeper:
+                HandleCreeperChase(distToPlayer);
+                break;
+        }
+    }
+
+    // --- 1. KARDOS (MELEE) ---
+    void HandleMeleeChase(float dist)
+    {
+        if (dist > meleeRange)
+        {
+            agent.isStopped = false;
+            agent.speed = chaseSpeed;
+            agent.SetDestination(player.position);
+        }
+        else
+        {
+            agent.isStopped = true;
+            FacePlayer();
+
+            if (attackTimer <= 0f)
+            {
+                attackTimer = attackCooldown;
+                if (playerHealth != null)
+                {
+                    playerHealth.TakeDamage(attackDamage);
+                }
+                // Ide jöhet majd az ütés animáció: animator.SetTrigger("Attack");
+            }
+        }
+    }
+
+    // --- 2. ÍJÁSZ (RANGED) ---
+    void HandleRangedChase(float dist, bool canSee)
+    {
+        // Ha túl messze van, vagy nem lát rá tisztán, közelebb megy
+        if (dist > preferredRange || !canSee)
+        {
+            agent.isStopped = false;
+            agent.speed = chaseSpeed;
+            agent.SetDestination(player.position);
+        }
+        // Ha a játékos túl közel jött hozzá, hátrál egy kicsit
+        else if (dist < retreatRange)
+        {
+            Vector3 dirAway = (transform.position - player.position).normalized;
+            Vector3 retreatTarget = transform.position + dirAway * 4f;
+            if (NavMesh.SamplePosition(retreatTarget, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            {
+                agent.isStopped = false;
+                agent.speed = chaseSpeed * 0.8f;
+                agent.SetDestination(hit.position);
+            }
+            FacePlayer();
+        }
+        // Optimális lőtávon belül van és rálát: megáll és lő
+        else
+        {
+            agent.isStopped = true;
+            FacePlayer();
+
+            if (attackTimer <= 0f)
+            {
+                attackTimer = attackCooldown;
+                ShootProjectile();
+            }
+        }
+    }
+
+    void ShootProjectile()
+    {
+        if (projectilePrefab == null)
+        {
+            Debug.LogWarning("EnemyAI (Ranged): nincs beállítva projectilePrefab!", this);
+            return;
+        }
+
+        Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position + Vector3.up * eyeHeight + transform.forward * 0.6f;
+        Vector3 targetPos = player.position + Vector3.up * playerTargetHeight;
+        Vector3 shootDir = (targetPos - spawnPos).normalized;
+
+        GameObject proj = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(shootDir));
+
+        // Ha van rajta Rigidbody, meglökjük
+        if (proj.TryGetComponent<Rigidbody>(out Rigidbody rb))
+        {
+            rb.linearVelocity = shootDir * projectileSpeed;
+        }
+        // Ha a csapat lövedék scriptje saját maga mozog előre, a LookRotation már a játékos felé fordította!
+    }
+
+    // --- 3. CREEPER (ROBBANÓ) ---
+    void HandleCreeperChase(float dist)
+    {
+        if (!isFusing)
+        {
+            agent.isStopped = false;
+            agent.speed = chaseSpeed;
+            agent.SetDestination(player.position);
+
+            if (dist <= fuseStartDistance)
+            {
+                isFusing = true;
+                currentFuseTimer = 0f;
+                agent.isStopped = true;
+            }
+        }
+        else
+        {
+            FacePlayer();
+
+            // Ha a játékos elfutott, megszakad a robbanás és újra üldözi
+            if (dist > fuseCancelDistance)
+            {
+                ResetCreeperFuse();
+                return;
+            }
+
+            currentFuseTimer += Time.deltaTime;
+            // Itt lehet pl. villogtatni vagy nagyítani a modellt a visszaszámlálás alatt!
+
+            if (currentFuseTimer >= fuseDuration)
+            {
+                Explode();
+            }
+        }
+    }
+
+    void ResetCreeperFuse()
+    {
+        isFusing = false;
+        currentFuseTimer = 0f;
+        if (agent != null && agent.isOnNavMesh) agent.isStopped = false;
+    }
+
+    void Explode()
+    {
+        if (explosionEffect != null)
+        {
+            GameObject fx = Instantiate(explosionEffect, transform.position, Quaternion.identity);
+            ExplosionEffect.Scale(fx, explosionEffectScale);
+        }
+
+        Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
+        foreach (Collider col in hits)
+        {
+            CharacterHealth health = col.GetComponentInParent<CharacterHealth>();
+            if (health != null && health == playerHealth)
+            {
+                // Távolságtól függő vagy fix sebzés
+                health.TakeDamage(explosionDamage);
+                break;
+            }
+        }
+
+        Die();
+    }
+
+    void FacePlayer()
+    {
+        if (player == null) return;
+        Vector3 dir = player.position - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude > 0.001f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(dir);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnToPlayerSpeed * Time.deltaTime);
+        }
+>>>>>>> Stashed changes
     }
 
     void DoGoToLastKnown()

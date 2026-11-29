@@ -91,6 +91,7 @@ public class WeaponHolder : MonoBehaviour
 
         if (unarmed == null) unarmed = GetComponent<UnarmedCombat>();
         if (unarmed == null) unarmed = gameObject.AddComponent<UnarmedCombat>();
+        if (GetComponent<AimPose>() == null) gameObject.AddComponent<AimPose>();
 
         slots.Add(null);   // fists
 
@@ -116,8 +117,10 @@ public class WeaponHolder : MonoBehaviour
         }
 
         // Fists by default, the first primary weapon if the character has one
+        // (on the select screen "Fists" can be chosen: then the weapon is carried but not drawn)
         current = 0;
-        if (primaryCount > 0) Equip(1);
+        int startSlot = CharacterSelection.Primaries != null ? CharacterSelection.StartInHand : 1;
+        if (primaryCount > 0 && startSlot > 0) Equip(Mathf.Min(startSlot, primaryCount));
         else UpdateAnimator();
     }
 
@@ -166,7 +169,9 @@ public class WeaponHolder : MonoBehaviour
         for (int i = 0; i < count && i < 9; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Equip(i);
 
-        if (scrollSwitch)
+        // Aiming with a weapon that uses the wheel itself (grenade / knife throw distance): no weapon switching
+        bool wheelTaken = Current != null && Input.GetMouseButton(1) && Current.UsesScrollWhileAiming;
+        if (scrollSwitch && !wheelTaken)
         {
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f)

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Sword : Weapon
@@ -15,6 +16,21 @@ public class Sword : Weapon
     [SerializeField] float radius = 0.5f;
     [SerializeField] float damage = 30f;
     [SerializeField] LayerMask hitMask = ~0;
+
+    [Header("Combo (attack states in the player's Animator Controller)")]
+    [Tooltip("States on the Upper Body layer, one per attack animation (no transitions needed). Missing ones are skipped; " +
+             "with none of them the old Swing trigger is used.")]
+    [SerializeField] string[] attackStates = { "Sword Attack 1", "Sword Attack 2", "Sword Attack 3", "Sword Attack 4" };
+    [SerializeField] string attackLayer = "Upper Body";
+    [Tooltip("State the upper body goes back to when the combo ends.")]
+    [SerializeField] string idleState = "Sword Idle";
+    [Tooltip("Part of the attack animation (0-1) where the hit happens.")]
+    [Range(0f, 1f)]
+    [SerializeField] float hitPoint = 0.4f;
+    [Tooltip("Part of the attack animation (0-1) where the next attack starts, if the button was clicked during this one (one click = one more attack).")]
+    [Range(0f, 1f)]
+    [SerializeField] float chainPoint = 0.75f;
+    [SerializeField] float attackFade = 0.1f;
 
     [Header("Lengés (kódból, animáció nélkül)")]
     [SerializeField] Transform swingTarget;      // amit mozgatunk (üresen: maga a kard objektum)
@@ -34,6 +50,14 @@ public class Sword : Weapon
     Quaternion restRot;
     bool restCaptured;
 
+    readonly List<string> availableAttacks = new List<string>();
+    readonly List<int> attackOrder = new List<int>();   // shuffled attack numbers still to come
+    bool comboRunning;
+    bool comboQueued;
+    Coroutine swingRoutine;
+    WeaponGrip grip;
+    bool warnedNoAttacks;
+
     void Awake()
     {
         if (!swingTarget) swingTarget = transform;
@@ -51,6 +75,10 @@ public class Sword : Weapon
     public override void OnUnequip()
     {
         StopAllCoroutines();
+        if (comboRunning && Anim) Anim.CrossFadeInFixedTime(idleState, attackFade, Anim.GetLayerIndex(attackLayer));
+        comboRunning = false;
+        comboQueued = false;
+        swingRoutine = null;
         ApplyRest();
         base.OnUnequip();
     }
@@ -72,14 +100,146 @@ public class Sword : Weapon
 
     public override void HandleInput()
     {
+        // During a combo a click is remembered for the next attack
+        if (comboRunning)
+        {
+            if (Input.GetMouseButtonDown(0)) comboQueued = true;
+            return;
+        }
         if (!Input.GetMouseButtonDown(0) || !CanUse) return;
 
+        Animator anim = Anim;
+        int layer = anim != null ? anim.GetLayerIndex(attackLayer) : -1;
+        if (layer >= 0 && FindAttacks(anim, layer) > 0)
+        {
+            StartCoroutine(Combo(anim, layer));
+            return;
+        }
+
+        if (!warnedNoAttacks)
+        {
+            warnedNoAttacks = true;
+            Debug.LogWarning("Sword: none of the Attack States (" + string.Join(", ", attackStates) + ") is on the '" + attackLayer +
+                             "' layer of the Animator, so the old Swing trigger is used. Check the state names (spaces too).", this);
+        }
         nextUseTime = Time.time + Mathf.Max(cooldown, windupTime + slashTime + recoverTime);
         if (Anim) Anim.SetTrigger("Swing");
-        StartCoroutine(Swing());
+        StartSwing(true);
     }
 
-    IEnumerator Swing()
+    int FindAttacks(Animator anim, int layer)
+    {
+        availableAttacks.Clear();
+        if (attackStates != null)
+        {
+            foreach (string state in attackStates)
+            {
+                if (string.IsNullOrEmpty(state)) continue;
+                if (anim.HasState(layer, Animator.StringToHash(state)) || anim.HasState(layer, Animator.StringToHash(attackLayer + "." + state)))
+                    availableAttacks.Add(state);
+            }
+        }
+        return availableAttacks.Count;
+    }
+
+    // Random order of the attacks. When only one is left, the next round is shuffled already, and it never
+    // starts with the attack that ends this round (no attack twice in a row). The order is kept between combos.
+    int NextAttack()
+    {
+        int count = availableAttacks.Count;
+        attackOrder.RemoveAll(i => i >= count);
+        if (attackOrder.Count == 0) AddShuffledRound(-1);
+
+        int attack = attackOrder[0];
+        attackOrder.RemoveAt(0);
+        if (attackOrder.Count <= 1) AddShuffledRound(attackOrder.Count == 1 ? attackOrder[0] : attack);
+        return attack;
+    }
+
+    void AddShuffledRound(int notFirst)
+    {
+        int count = availableAttacks.Count;
+        int[] round = new int[count];
+        for (int i = 0; i < count; i++) round[i] = i;
+        for (int i = count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (round[i], round[j]) = (round[j], round[i]);
+        }
+        if (count > 1 && round[0] == notFirst)
+        {
+            int j = Random.Range(1, count);
+            (round[0], round[j]) = (round[j], round[0]);
+        }
+        attackOrder.AddRange(round);
+    }
+
+    // One click = one attack. A click during an attack (only one is counted) plays the next one right after it,
+    // without going back to idle in between
+    IEnumerator Combo(Animator anim, int layer)
+    {
+        comboRunning = true;
+        comboQueued = false;
+
+        while (anim != null)
+        {
+            string state = availableAttacks[NextAttack()];
+            anim.CrossFadeInFixedTime(state, attackFade, layer, 0f);
+            if (grip == null) grip = GetComponent<WeaponGrip>();
+            if (grip == null || !grip.InHand) StartSwing(false);   // first person: the sword model is not in the animated hand
+            yield return null;
+
+            float length = StateLength(anim, layer, state);
+            float time = 0f;
+            bool hit = false;
+            bool next = false;
+            while (time < length && anim != null)
+            {
+                time += Time.deltaTime;
+                if (!hit && time >= length * hitPoint)
+                {
+                    hit = true;
+                    DoHit();
+                }
+                if (time >= length * chainPoint && comboQueued)
+                {
+                    next = true;
+                    break;
+                }
+                yield return null;
+            }
+            if (!hit) DoHit();
+            comboQueued = false;
+
+            if (!next || anim == null)
+            {
+                if (anim != null) anim.CrossFadeInFixedTime(idleState, attackFade, layer);
+                break;
+            }
+        }
+
+        comboRunning = false;
+        nextUseTime = Time.time;
+    }
+
+    // Length of the attack state (seconds); it is the state the Animator goes to after the CrossFade
+    static float StateLength(Animator anim, int layer, string state)
+    {
+        int hash = Animator.StringToHash(state);
+        AnimatorStateInfo info = anim.IsInTransition(layer) ? anim.GetNextAnimatorStateInfo(layer) : anim.GetCurrentAnimatorStateInfo(layer);
+        if (info.shortNameHash != hash) info = anim.GetCurrentAnimatorStateInfo(layer);
+        float length = info.shortNameHash == hash ? info.length : 0f;
+        return length > 0.05f && !float.IsInfinity(length) ? length : 0.8f;
+    }
+
+    void StartSwing(bool dealDamage)
+    {
+        if (swingRoutine != null) StopCoroutine(swingRoutine);
+        ApplyRest();
+        swingRoutine = StartCoroutine(Swing(dealDamage));
+    }
+
+    IEnumerator Swing(bool dealDamage)
     {
         Vector3 windPos = restPos + windupOffset;
         Quaternion windRot = restRot * Quaternion.Euler(windupEuler);
@@ -87,7 +247,7 @@ public class Sword : Weapon
         Quaternion slashRot = restRot * Quaternion.Euler(slashEuler);
 
         yield return Blend(restPos, restRot, windPos, windRot, windupTime);
-        DoHit();   // a csapás kezdetén sebez
+        if (dealDamage) DoHit();   // a csapás kezdetén sebez
         yield return Blend(windPos, windRot, slashPos, slashRot, slashTime);
         yield return Blend(slashPos, slashRot, restPos, restRot, recoverTime);
     }

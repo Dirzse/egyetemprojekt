@@ -286,7 +286,7 @@ MonoBehaviour:
   holdRotation: {x: 0, y: 0, z: 0}
   playerCamera: {fileID: 7994754641268891593}
   throwPoint: {fileID: 8802984377323583173}
-  knifePrefab: {fileID: 0}
+  knifePrefab: {fileID: 5227464435290413133, guid: 1ab9fd0f2a15d644d83402ce55b8b48f, type: 3}
   knifeInHand: {fileID: 919132149155446097, guid: 022428d3e4a188548b3a84bca0f2f423, type: 3}
   animator: {fileID: 0}
   holster: {fileID: 0}
@@ -301,11 +301,16 @@ MonoBehaviour:
     m_Bits: 4294967295
   throwSpeed: 25
   throwDamage: 40
+  thrownRotation: {x: 0, y: 90, z: 0}
   releaseDelay: 0.25
   throwCooldown: 0.6
   aimMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  minThrowSpeed: 6
+  scrollStep: 0.1
+  showTrajectory: 1
+  trajectory: {fileID: 0}
   throwZoomFov: 0
   zoomSpeed: 10
 --- !u!1 &4599034058093901616
@@ -815,6 +820,9 @@ MonoBehaviour:
   grenadePrefab: {fileID: -3679039165684026542, guid: 515963a2806b0d8479e6829092b38e24, type: 3}
   throwSpeed: 15
   upwardAngle: 8
+  minThrowSpeed: 3
+  scrollStep: 0.1
+  followCameraPitch: 1
   maxPoints: 60
   timeStep: 0.05
   hitMask:

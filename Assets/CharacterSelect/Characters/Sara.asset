@@ -16,6 +16,20 @@ MonoBehaviour:
   description: "Give me a bow and a little distance. My arrows fly far and hit hard, and I\u2019m quick on my feet when things get close."
   portrait: {fileID: 0}
   previewModel: {fileID: 919132149155446097, guid: 5ec7e657cf519a542ab3c5cecccfdd8c, type: 3}
+  idleClip: {fileID: 7400000, guid: 1d30812d822b3194baaebc41aa8ff465, type: 2}
+  unarmedEmote: {fileID: 7400000, guid: acb66193b9c99df4f8c4aa618bef27cc, type: 2}
+  unarmedRepeat: 1
+  unarmedFullCircleEmote: 1
+  unarmedWaitBeforeEmote: 0
+  unarmedWaitAfterEmote: 0.3
+  weaponAnimations:
+  - category: 1
+    idle: {fileID: 7400000, guid: 334a0c49edb9d8249be6297f9042a0ba, type: 2}
+    emote: {fileID: 7400000, guid: 34536a1d6e194834e908f934b8128f61, type: 2}
+    repeat: 1
+    fullCircleEmote: 1
+    waitBeforeEmote: 0
+    waitAfterEmote: 0
   gameModel: {fileID: 919132149155446097, guid: 5ec7e657cf519a542ab3c5cecccfdd8c, type: 3}
   modelScale: 1
   walkSpeed: 5.2

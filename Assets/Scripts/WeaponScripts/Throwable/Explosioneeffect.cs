@@ -11,6 +11,21 @@ public class ExplosionEffect : MonoBehaviour
     float startTime;
     float startIntensity;
 
+    // Makes a spawned explosion bigger or smaller (e.g. the creeper's is bigger than the grenade's).
+    // The particles are switched to Hierarchy scaling, so the size of the root scales every part of them.
+    public static void Scale(GameObject explosion, float scale)
+    {
+        if (explosion == null || Mathf.Approximately(scale, 1f)) return;
+        foreach (ParticleSystem ps in explosion.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        }
+        foreach (Light light in explosion.GetComponentsInChildren<Light>(true))
+            light.range *= scale;
+        explosion.transform.localScale *= scale;
+    }
+
     void Start()
     {
         startTime = Time.time;

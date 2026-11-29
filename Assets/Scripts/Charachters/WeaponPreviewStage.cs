@@ -90,6 +90,14 @@ public class WeaponPreviewStage : MonoBehaviour
         if (!visible && noModelLabel) noModelLabel.SetActive(false);
     }
 
+    // Nothing to show (fists): no model and no "No model yet" label
+    public void ShowEmpty()
+    {
+        if (current) current.SetActive(false);
+        current = null;
+        if (noModelLabel) noModelLabel.SetActive(false);
+    }
+
     public void Show(GameObject prefab)
     {
         if (current) current.SetActive(false);

@@ -72,13 +72,12 @@ public class CharacterSelectMenu : MonoBehaviour
     // Weapons the current character can pick per primary slot, and the picked option per slot
     List<PrimaryWeaponData>[] slotOptions = new List<PrimaryWeaponData>[0];
     int[] slotChoice = new int[0];
-    readonly Dictionary<CharacterData, int[]> rememberedChoices = new Dictionary<CharacterData, int[]>();
 
     void Start()
     {
         BuildList();
 
-        // Keep the previous choice (e.g. when coming back from the game)
+        // Keep the previously selected character (e.g. when coming back from the game)
         if (CharacterSelection.Selected != null && characters != null)
         {
             int previous = System.Array.IndexOf(characters, CharacterSelection.Selected);
@@ -126,7 +125,8 @@ public class CharacterSelectMenu : MonoBehaviour
         if (loading || characters == null || characters.Length == 0) return;
         loading = true;
         CharacterSelection.Selected = characters[index];
-        CharacterSelection.Primaries = GetChosenWeapons();
+        CharacterSelection.Primaries = GetChosenWeapons(characters[index]);
+        CharacterSelection.StartInHand = GetStartInHand();
         SceneManager.LoadScene(gameSceneName);
     }
 
@@ -150,7 +150,6 @@ public class CharacterSelectMenu : MonoBehaviour
         slotOptions = new List<PrimaryWeaponData>[slots];
         slotChoice = new int[slots];
 
-        rememberedChoices.TryGetValue(c, out int[] remembered);
         for (int s = 0; s < slots; s++)
         {
             slotOptions[s] = new List<PrimaryWeaponData>();
@@ -165,21 +164,22 @@ public class CharacterSelectMenu : MonoBehaviour
             if (slotOptions[s].Count == 0)
                 Debug.LogWarning("CharacterSelectMenu: no Primary Weapon fits slot " + (s + 1) + " of " + c.characterName + " (" + c.primarySlots[s] + ").", this);
 
-            int choice = -1;
-            if (remembered != null && s < remembered.Length) choice = remembered[s];
-            else if (CharacterSelection.Selected == c && CharacterSelection.Primaries != null && s < CharacterSelection.Primaries.Length)
-                choice = slotOptions[s].IndexOf(CharacterSelection.Primaries[s]);
-            if (choice < 0 && c.defaultWeapons != null && s < c.defaultWeapons.Length)
-                choice = slotOptions[s].IndexOf(c.defaultWeapons[s]);
-            slotChoice[s] = Mathf.Clamp(choice, 0, Mathf.Max(0, slotOptions[s].Count - 1));
+            slotOptions[s].Insert(0, null);   // the first option is always "nothing" = start with fists
+
+            slotChoice[s] = 0;   // always starts on fists, the pick is not remembered when switching characters
         }
-        rememberedChoices[c] = slotChoice;
     }
 
     void ShowWeapons()
     {
         ShowSlot(0, weaponStage, weaponNameText, weaponPanel);
         ShowSlot(1, secondWeaponStage, secondWeaponNameText, secondWeaponPanel);
+
+        // The character holds the first chosen weapon in the preview (null = fists)
+        PrimaryWeaponData held = null;
+        for (int s = 0; s < slotOptions.Length && held == null; s++)
+            if (slotOptions[s].Count > 0) held = slotOptions[s][slotChoice[s]];
+        if (previewStage) previewStage.SetWeapon(held);
     }
 
     void ShowSlot(int slot, WeaponPreviewStage stage, TMP_Text label, GameObject panel)
@@ -190,26 +190,48 @@ public class CharacterSelectMenu : MonoBehaviour
         PrimaryWeaponData weapon = hasSlot && slotOptions[slot].Count > 0 ? slotOptions[slot][slotChoice[slot]] : null;
         if (label)
         {
-            if (weapon != null)
+            if (hasSlot)
+            {
+                string optionName = weapon != null ? weapon.displayName : fistsOnlyText;
                 label.text = slotOptions[slot].Count > 1
-                    ? weapon.displayName + "  (" + (slotChoice[slot] + 1) + "/" + slotOptions[slot].Count + ")"
-                    : weapon.displayName;
+                    ? optionName + "  (" + (slotChoice[slot] + 1) + "/" + slotOptions[slot].Count + ")"
+                    : optionName;
+            }
             else
-                label.text = hasSlot ? "-" : (slot == 0 ? fistsOnlyText : "");
+                label.text = slot == 0 ? fistsOnlyText : "";
         }
         if (stage)
         {
             stage.SetVisible(hasSlot);
-            if (hasSlot) stage.Show(weapon != null ? weapon.PreviewModel : null);
+            if (hasSlot)
+            {
+                if (weapon != null) stage.Show(weapon.PreviewModel);
+                else stage.ShowEmpty();
+            }
         }
     }
 
-    PrimaryWeaponData[] GetChosenWeapons()
+    // "Fists" in a slot still gives the character a weapon for it (its default one, or the first that fits)
+    PrimaryWeaponData[] GetChosenWeapons(CharacterData c)
     {
         PrimaryWeaponData[] chosen = new PrimaryWeaponData[slotOptions.Length];
         for (int s = 0; s < slotOptions.Length; s++)
+        {
             chosen[s] = slotOptions[s].Count > 0 ? slotOptions[s][slotChoice[s]] : null;
+            if (chosen[s] != null) continue;
+
+            if (c.defaultWeapons != null && s < c.defaultWeapons.Length) chosen[s] = c.defaultWeapons[s];
+            if (chosen[s] == null) chosen[s] = slotOptions[s].Find(w => w != null);
+        }
         return chosen;
+    }
+
+    // The first slot with a weapon picked is drawn at the start; "Fists" everywhere = fists in the hand
+    int GetStartInHand()
+    {
+        for (int s = 0; s < slotOptions.Length; s++)
+            if (slotOptions[s].Count > 0 && slotOptions[s][slotChoice[s]] != null) return s + 1;
+        return 0;
     }
 
     public void Back()

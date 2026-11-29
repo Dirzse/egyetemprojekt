@@ -113,6 +113,12 @@ public abstract class Weapon : MonoBehaviour
         }
     }
 
+    // While the right mouse button is held, the mouse wheel belongs to this weapon (e.g. throw distance), not to weapon switching
+    public virtual bool UsesScrollWhileAiming => false;
+
+    // Third person: the upper body bends up / down to where the camera looks (AimPose)
+    public virtual bool WantsAimPose => IsAiming;
+
     // Value of the Animator's WeaponType parameter while this weapon is in the hand: 0 none, 1 bow, 2 sword, 3 knife, 4 gun
     public virtual int AnimationType => 0;
 
