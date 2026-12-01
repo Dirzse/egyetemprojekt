@@ -395,6 +395,13 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 64
+  punchStates:
+  - Punch Right
+  - Punch Left
+  punchLayer: Upper Body
+  hitPoint: 0.35
+  chainPoint: 0.7
+  punchFade: 0.08
   hitEffect: {fileID: 0}
   hitSound: {fileID: 0}
 --- !u!1 &4646047633990934373
@@ -415,6 +422,8 @@ GameObject:
   - component: {fileID: 8396099531231356332}
   - component: {fileID: 1794666937761525942}
   - component: {fileID: 1170474597493483743}
+  - component: {fileID: 2229858474898715236}
+  - component: {fileID: 8959052555771017641}
   m_Layer: 6
   m_Name: PlayerController
   m_TagString: Untagged
@@ -651,6 +660,36 @@ MonoBehaviour:
   runBlendValue: 2
   upperBodyLayer: Upper Body
   upperBodyBlendSpeed: 8
+--- !u!114 &2229858474898715236
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4646047633990934373}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ed6ee5517ba95b43971af18e7bd0b7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OutfitAttachment
+--- !u!114 &8959052555771017641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4646047633990934373}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b12eeb88991ba5428ea7b9865a19039, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BodyAttachment
+  itemPrefab: {fileID: 0}
+  bone: 8
+  localPosition: {x: 0, y: 0, z: 0}
+  localEuler: {x: 0, y: 0, z: 0}
+  localScale: {x: 1, y: 1, z: 1}
+  removeColliders: 1
 --- !u!1 &5305791070063089182
 GameObject:
   m_ObjectHideFlags: 0

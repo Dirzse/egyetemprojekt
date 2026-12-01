@@ -399,8 +399,9 @@ MonoBehaviour:
   explosionRadius: 5
   explosionDamage: 60
   explosionEffect: {fileID: 0}
-  viewDistance: 25
-  viewAngle: 200
+  explosionEffectScale: 1.5
+  viewDistance: 150
+  viewAngle: 330
   eyeHeight: 1.6
   playerTargetHeight: 1
   chaseSpeed: 5
@@ -410,6 +411,16 @@ MonoBehaviour:
   lookTurnSpeed: 90
   lookPauseMin: 0.5
   lookPauseMax: 2.5
+  animator: {fileID: 0}
+  speedParam: Speed
+  attackTrigger: Attack
+  shootTrigger: Shoot
+  fuseBool: Fusing
+  hitTrigger: Hit
+  dieTrigger: Die
+  meleeHitDelay: 0.4
+  shootDelay: 0.5
+  corpseTime: 3
   roam: 1
   roamRadius: 10
   roamSpeed: 2

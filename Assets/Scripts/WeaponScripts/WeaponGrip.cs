@@ -16,7 +16,7 @@ public class WeaponGrip : MonoBehaviour
     [SerializeField] HumanBodyBones hand = HumanBodyBones.RightHand;
 
     [Header("Grip of this weapon model")]
-    [Tooltip("Position of the model relative to the hand bone.")]
+    [Tooltip("Position of the model relative to the hand bone (or to the character's LeftHandSocket / RightHandSocket).")]
     [SerializeField] Vector3 position;
     [Tooltip("Rotation of the model relative to the hand bone.")]
     [SerializeField] Vector3 rotation;
@@ -48,6 +48,35 @@ public class WeaponGrip : MonoBehaviour
         originalPosition = model.localPosition;
         originalRotation = model.localRotation;
         originalScale = model.localScale;
+
+        // A rigged weapon model (e.g. a bow with string bones) can bring its own Animator: it would move the model out of
+        // the hand, and the player's scripts could take it for the character's Animator
+        foreach (Animator modelAnimator in model.GetComponentsInChildren<Animator>(true))
+        {
+            modelAnimator.enabled = false;
+            Destroy(modelAnimator);
+        }
+        MakeRigid(model);
+    }
+
+    // A weapon exported with a skin (SkinnedMeshRenderer) but no real rig, e.g. a sword: it becomes a normal mesh, so it
+    // follows its transform right away (a skinned mesh is only redrawn on the next frame, so it does not move while paused).
+    // Rigged ones (more than one bone, e.g. a bow with a string bone) are kept.
+    public static void MakeRigid(Transform model)
+    {
+        foreach (SkinnedMeshRenderer skinned in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (skinned.sharedMesh == null || (skinned.bones != null && skinned.bones.Length > 1)) continue;
+
+            Mesh baked = new Mesh();
+            baked.name = skinned.sharedMesh.name + " (rigid)";
+            skinned.BakeMesh(baked, false);
+            Material[] materials = skinned.sharedMaterials;
+            GameObject holder = skinned.gameObject;
+            DestroyImmediate(skinned);
+            holder.AddComponent<MeshFilter>().sharedMesh = baked;
+            holder.AddComponent<MeshRenderer>().sharedMaterials = materials;
+        }
     }
 
     void OnEnable()
@@ -128,7 +157,34 @@ public class WeaponGrip : MonoBehaviour
         if (holder == null) holder = GetComponentInParent<WeaponHolder>();
         Animator animator = holder != null ? holder.CharacterAnimator : null;
         if (animator == null || !animator.isHuman) return null;
-        return animator.GetBoneTransform(hand);
+        Transform point = FindAttachPoint(animator, hand);
+        return point != null ? WeaponRoot(point) : null;
+    }
+
+    public const string WeaponRootName = "root_weapon";
+
+    // Weapon models go into an empty "root_weapon" object under the hand bone (or the socket); it is made when missing
+    public static Transform WeaponRoot(Transform attachPoint)
+    {
+        Transform root = attachPoint.Find(WeaponRootName);
+        if (root == null)
+        {
+            root = new GameObject(WeaponRootName).transform;
+            root.SetParent(attachPoint, false);
+        }
+        return root;
+    }
+
+    // The hand bone, or an empty object named LeftHandSocket / RightHandSocket under it (e.g. in the middle of the fist),
+    // if the character has one: then the same grip fits every character, only the socket is placed per character
+    public static Transform FindAttachPoint(Animator animator, HumanBodyBones hand)
+    {
+        Transform bone = animator != null ? animator.GetBoneTransform(hand) : null;
+        if (bone == null) return null;
+        string socketName = hand == HumanBodyBones.LeftHand ? "LeftHandSocket" : "RightHandSocket";
+        foreach (Transform child in bone.GetComponentsInChildren<Transform>(true))
+            if (child.name == socketName) return child;
+        return bone;
     }
 
     [ContextMenu("Save Grip")]

@@ -63,6 +63,28 @@ public class EnemyAI : MonoBehaviour
     public float lookPauseMin = 0.5f;
     public float lookPauseMax = 2.5f;
 
+    [Header("Animation (optional, the model's Animator)")]
+    [Tooltip("The Animator of the enemy's model (a child object). Empty = found automatically. Parameters that the controller does not have are skipped.")]
+    public Animator animator;
+    [Tooltip("Float parameter: movement speed in m/s (for an Idle / Walk / Run blend tree).")]
+    public string speedParam = "Speed";
+    [Tooltip("Trigger parameter: melee attack (sword).")]
+    public string attackTrigger = "Attack";
+    [Tooltip("Trigger parameter: the ranged enemy shoots.")]
+    public string shootTrigger = "Shoot";
+    [Tooltip("Bool parameter: the creeper's fuse is burning.")]
+    public string fuseBool = "Fusing";
+    [Tooltip("Trigger parameter: the enemy was hit.")]
+    public string hitTrigger = "Hit";
+    [Tooltip("Trigger parameter: death.")]
+    public string dieTrigger = "Die";
+    [Tooltip("Seconds from the start of the attack animation until the player takes the damage.")]
+    public float meleeHitDelay = 0.4f;
+    [Tooltip("Seconds from the start of the shoot animation until the arrow flies.")]
+    public float shootDelay = 0.5f;
+    [Tooltip("Seconds the body stays after death, so the death animation can play (0 = it disappears at once). Without a Die parameter in the controller it disappears at once.")]
+    public float corpseTime = 3f;
+
     [Header("Roaming")]
     public bool roam = true;
     public float roamRadius = 10f;
@@ -90,6 +112,8 @@ public class EnemyAI : MonoBehaviour
     private float currentFuseTimer = 0f;
     private bool isFusing = false;
 
+    private readonly System.Collections.Generic.HashSet<int> animatorParams = new System.Collections.Generic.HashSet<int>();
+
     private enum State { Idle, Roam, Chase, GoToLastKnown, Searching, Return }
     private State state = State.Roam;
 
@@ -100,6 +124,32 @@ public class EnemyAI : MonoBehaviour
         roamCenter = startPosition;
         currentHealth = maxHealth;
         SetPlayer();
+        SetupAnimator();
+    }
+
+    void SetupAnimator()
+    {
+        if (animator == null) animator = GetComponentInChildren<Animator>();
+        if (animator == null) return;
+        animator.applyRootMotion = false;   // the NavMeshAgent moves the enemy, not the animation
+        animatorParams.Clear();
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+            animatorParams.Add(parameter.nameHash);
+    }
+
+    bool HasParam(string name)
+    {
+        return animator != null && !string.IsNullOrEmpty(name) && animatorParams.Contains(Animator.StringToHash(name));
+    }
+
+    void AnimTrigger(string name)
+    {
+        if (HasParam(name)) animator.SetTrigger(name);
+    }
+
+    void AnimBool(string name, bool value)
+    {
+        if (HasParam(name)) animator.SetBool(name, value);
     }
 
     public void SetPlayer()
@@ -133,6 +183,7 @@ public class EnemyAI : MonoBehaviour
         currentHealth -= amount;
         Damaged?.Invoke(this, currentHealth <= 0f);
         if (logDamage) Debug.Log(name + " took " + amount.ToString("0.#") + " damage, health: " + Mathf.Max(0f, currentHealth).ToString("0.#") + " / " + maxHealth, this);
+        if (currentHealth > 0f) AnimTrigger(hitTrigger);
 
         if (player != null)
         {
@@ -149,11 +200,27 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
-    void Die()
+    void Die() => Die(false);
+
+    // immediate: no death animation (e.g. the creeper blew itself up)
+    void Die(bool immediate)
     {
         isDead = true;
+        StopAllCoroutines();
         if (agent != null && agent.isOnNavMesh) agent.enabled = false;
-        Destroy(gameObject);
+
+        if (immediate || corpseTime <= 0f || !HasParam(dieTrigger))
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        // The body stays for the death animation, but nothing can hit it or bump into it anymore
+        foreach (Collider col in GetComponentsInChildren<Collider>()) col.enabled = false;
+        AnimBool(fuseBool, false);
+        if (HasParam(speedParam)) animator.SetFloat(speedParam, 0f);
+        AnimTrigger(dieTrigger);
+        Destroy(gameObject, corpseTime);
     }
 
     void Update()
@@ -161,6 +228,7 @@ public class EnemyAI : MonoBehaviour
         if (isDead) return;
 
         if (attackTimer > 0f) attackTimer -= Time.deltaTime;
+        if (HasParam(speedParam)) animator.SetFloat(speedParam, agent.enabled ? agent.velocity.magnitude : 0f, 0.1f, Time.deltaTime);
 
         bool canSee = CanSeePlayer();
 
@@ -239,13 +307,20 @@ public class EnemyAI : MonoBehaviour
             if (attackTimer <= 0f)
             {
                 attackTimer = attackCooldown;
-                if (playerHealth != null)
-                {
-                    playerHealth.TakeDamage(attackDamage);
-                }
                 // Ide jöhet majd az ütés animáció: animator.SetTrigger("Attack");
+                AnimTrigger(attackTrigger);
+                StartCoroutine(MeleeHit());
             }
         }
+    }
+
+    // The damage comes when the swing of the attack animation lands, and only if the player is still in reach
+    System.Collections.IEnumerator MeleeHit()
+    {
+        if (meleeHitDelay > 0f) yield return new WaitForSeconds(meleeHitDelay);
+        if (isDead || player == null || playerHealth == null) yield break;
+        if (Vector3.Distance(transform.position, player.position) <= meleeRange + 0.5f)
+            playerHealth.TakeDamage(attackDamage);
     }
 
     // --- 2. ÍJÁSZ (RANGED) ---
@@ -280,9 +355,17 @@ public class EnemyAI : MonoBehaviour
             if (attackTimer <= 0f)
             {
                 attackTimer = attackCooldown;
-                ShootProjectile();
+                AnimTrigger(shootTrigger);
+                StartCoroutine(ShootAfterDelay());
             }
         }
+    }
+
+    System.Collections.IEnumerator ShootAfterDelay()
+    {
+        if (shootDelay > 0f) yield return new WaitForSeconds(shootDelay);
+        if (isDead || player == null) yield break;
+        ShootProjectile();
     }
 
     void ShootProjectile()
@@ -321,6 +404,7 @@ public class EnemyAI : MonoBehaviour
                 isFusing = true;
                 currentFuseTimer = 0f;
                 agent.isStopped = true;
+                AnimBool(fuseBool, true);
             }
         }
         else
@@ -346,6 +430,7 @@ public class EnemyAI : MonoBehaviour
 
     void ResetCreeperFuse()
     {
+        if (isFusing) AnimBool(fuseBool, false);
         isFusing = false;
         currentFuseTimer = 0f;
         if (agent != null && agent.isOnNavMesh) agent.isStopped = false;
@@ -371,7 +456,7 @@ public class EnemyAI : MonoBehaviour
             }
         }
 
-        Die();
+        Die(true);
     }
 
     void FacePlayer()

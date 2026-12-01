@@ -38,6 +38,7 @@ public class PlayerStats : MonoBehaviour
         }
         if (model != null && characterModel != null)
             characterModel = CharacterModelSwap.Swap(transform, characterModel, model, Data.modelScale);
+        if (characterModel != null) Data.ApplyHandSockets(characterModel.GetComponentInChildren<Animator>(true));
 
         PlayerMovement movement = GetComponent<PlayerMovement>();
         if (movement != null)

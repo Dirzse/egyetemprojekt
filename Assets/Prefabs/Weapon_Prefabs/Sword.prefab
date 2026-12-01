@@ -64,6 +64,16 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  attackStates:
+  - Sword Attack 1
+  - Sword Attack 2
+  - Sword Attack 3
+  - Sword Attack 4
+  attackLayer: Upper Body
+  idleState: Sword Idle
+  hitPoint: 0.4
+  chainPoint: 0.75
+  attackFade: 0.1
   swingTarget: {fileID: 0}
   windupEuler: {x: -15, y: 20, z: 35}
   windupOffset: {x: 0.05, y: 0.05, z: -0.05}
@@ -86,10 +96,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54d196676894f8745b7a910f06367ff2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponGrip
-  model: {fileID: 0}
+  model: {fileID: 2620917636379934516}
   hand: 18
-  position: {x: 0, y: 0, z: 0}
-  rotation: {x: 0, y: 0, z: 0}
+  position: {x: 0.025, y: 0.004, z: -0.052}
+  rotation: {x: -81.861, y: 4.1, z: 6.303}
   scale: {x: 0, y: 0, z: 0}
   onlyInThirdPerson: 1
 --- !u!1001 &1763663859518599442

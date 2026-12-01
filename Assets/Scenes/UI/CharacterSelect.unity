@@ -608,6 +608,8 @@ MonoBehaviour:
   modelRoot: {fileID: 100063}
   previewCamera: {fileID: 100021}
   previewAnimator: {fileID: 0}
+  defaultIdle: {fileID: 0}
+  animationFade: 0.25
   targetHeight: 1.8
   screenFill: 0.62
   screenCenter: {x: 0.48, y: 0.56}
@@ -1704,10 +1706,9 @@ MonoBehaviour:
   characters:
   - {fileID: 11400000, guid: 2b2444ae7692d803342ef1bf17b8eb6b, type: 2}
   - {fileID: 11400000, guid: eb9daeb6fdae6be62ced37d082527cd1, type: 2}
-  - {fileID: 11400000, guid: c76a81003abfc08a9a79e61de9624107, type: 2}
-  - {fileID: 11400000, guid: 051e87dff7ec6dc60f4da6444fbec2e9, type: 2}
   - {fileID: 11400000, guid: e5adc92f075a30adf8c2e436c688857a, type: 2}
-  gameSceneName: Guns1.2
+  - {fileID: 11400000, guid: 051e87dff7ec6dc60f4da6444fbec2e9, type: 2}
+  gameSceneName: UtcaMap
   mainMenuSceneName: MainMenu
   previewStage: {fileID: 100154}
   listContainer: {fileID: 100595}
@@ -9365,6 +9366,54 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!1 &748404461
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 748404463}
+  - component: {fileID: 748404462}
+  m_Layer: 0
+  m_Name: GripPreview
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &748404462
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 748404461}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c41a7bc6e191024e9f9573bc79abc18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GripPreview
+  character: {fileID: 0}
+  pose: {fileID: 0}
+  poseTime: 0
+  weaponPrefab: {fileID: 0}
+--- !u!4 &748404463
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 748404461}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.70276, y: 0, z: -3.06878}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -9381,3 +9430,4 @@ SceneRoots:
   - {fileID: 100364}
   - {fileID: 100385}
   - {fileID: 100413}
+  - {fileID: 748404463}

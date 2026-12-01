@@ -12,6 +12,12 @@ public class AimPose : MonoBehaviour
     [Tooltip("How fast the bend comes and goes (per second).")]
     [SerializeField] float blendSpeed = 6f;
 
+    [Header("Bow")]
+    [Tooltip("Bow draw clips often turn the body sideways (e.g. Mixamo): the model is turned so the arrow points where the camera looks.")]
+    [SerializeField] bool alignBowToView = true;
+    [Tooltip("How fast the body turns to line the arrow up (degrees per second).")]
+    [SerializeField] float alignSpeed = 540f;
+
     static readonly HumanBodyBones[] spineBones = { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
     static readonly float[] spineShare = { 0.3f, 0.3f, 0.4f };
 
@@ -19,6 +25,9 @@ public class AimPose : MonoBehaviour
     Transform player;
     Camera view;
     float weight;
+    Transform yawModel;
+    Quaternion yawBase;
+    float yaw;
 
     void Awake()
     {
@@ -35,9 +44,11 @@ public class AimPose : MonoBehaviour
         Weapon weapon = holder.Current;
         bool active = view != null && weapon != null && weapon.WantsAimPose && AimUtil.IsThirdPerson(view);
         weight = Mathf.MoveTowards(weight, active ? 1f : 0f, blendSpeed * Time.deltaTime);
-        if (weight <= 0f) return;
 
         Animator animator = holder.CharacterAnimator;
+        AlignBow(animator, active ? weapon : null);
+        if (weight <= 0f) return;
+
         if (animator == null || !animator.isHuman) return;
 
         // Up / down angle of the view compared to the player's forward (positive = looking down)
@@ -58,5 +69,43 @@ public class AimPose : MonoBehaviour
             if (bone == null) continue;
             bone.rotation = Quaternion.AngleAxis(pitch * spineShare[i] / total, player.right) * bone.rotation;
         }
+    }
+
+    // Turns the character model around the up axis until the arrow (string hand -> bow hand) points where the camera looks
+    void AlignBow(Animator animator, Weapon weapon)
+    {
+        Transform model = animator != null ? animator.transform : null;
+        if (model != yawModel)
+        {
+            if (yawModel != null) yawModel.localRotation = yawBase;
+            yawModel = model;
+            yaw = 0f;
+            if (model != null) yawBase = model.localRotation;
+        }
+        if (model == null) return;
+
+        float target = 0f;
+        Bow bow = weapon as Bow;
+        if (alignBowToView && bow != null && animator.isHuman && view != null)
+        {
+            model.localRotation = yawBase;   // measure the pose the animation made, without the turn of the last frame
+            WeaponGrip grip = bow.GetComponent<WeaponGrip>();
+            bool bowInLeft = grip == null || grip.Hand == HumanBodyBones.LeftHand;
+            Transform bowHand = animator.GetBoneTransform(bowInLeft ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            Transform stringHand = animator.GetBoneTransform(bowInLeft ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            target = yaw;
+            if (bowHand != null && stringHand != null)
+            {
+                Vector3 arrow = Vector3.ProjectOnPlane(bowHand.position - stringHand.position, player.up);
+                Vector3 look = Vector3.ProjectOnPlane(view.transform.forward, player.up);
+                // Only once the bow is raised (hands apart), otherwise the direction means nothing
+                if (arrow.sqrMagnitude > 0.01f && look.sqrMagnitude > 0.0001f)
+                    target = Vector3.SignedAngle(arrow, look, player.up);
+            }
+        }
+
+        yaw = Mathf.MoveTowardsAngle(yaw, target, alignSpeed * Time.deltaTime);
+        Vector3 localUp = model.parent != null ? model.parent.InverseTransformDirection(player.up) : Vector3.up;
+        model.localRotation = Quaternion.AngleAxis(yaw, localUp) * yawBase;
     }
 }

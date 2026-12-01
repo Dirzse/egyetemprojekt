@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -50,6 +51,7 @@ public class CharacterPreviewStage : MonoBehaviour
     readonly Dictionary<CharacterData, GameObject> cache = new Dictionary<CharacterData, GameObject>();
     readonly Dictionary<GameObject, Vector3> baseScales = new Dictionary<GameObject, Vector3>();
     readonly Dictionary<GameObject, GameObject> heldWeapons = new Dictionary<GameObject, GameObject>();
+    PrimaryWeaponData lastWeapon;
 
     GameObject currentModel;
     CharacterData currentData;
@@ -154,10 +156,12 @@ public class CharacterPreviewStage : MonoBehaviour
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;   // faces the camera (+Z)
             PreparePreview(model);
+            data.ApplyHandSockets(model.GetComponentInChildren<Animator>());
             OutfitAttachment.Dress(model.GetComponentInChildren<Animator>(), data, null, null);
             FitHeight(model);
             cache[data] = model;
             baseScales[model] = model.transform.localScale;
+            if (!TryGetBounds(model, out _)) StartCoroutine(FitWhenBuilt(model));   // e.g. a UMA character builds itself after spawning
         }
 
         model.SetActive(true);
@@ -174,6 +178,7 @@ public class CharacterPreviewStage : MonoBehaviour
     // idle / emote animation. null = fists.
     public void SetWeapon(PrimaryWeaponData weapon)
     {
+        lastWeapon = weapon;
         if (currentModel == null || currentData == null) return;
         Animator animator = currentModel.GetComponentInChildren<Animator>();
         if (animator == null) return;
@@ -224,15 +229,24 @@ public class CharacterPreviewStage : MonoBehaviour
             col.enabled = false;
         foreach (Rigidbody body in instance.GetComponentsInChildren<Rigidbody>(true))
             body.isKinematic = true;
+        foreach (BowString bowString in instance.GetComponentsInChildren<BowString>(true))
+            bowString.enabled = true;   // the string follows the drawing hand on the select screen too
+        foreach (Animator modelAnimator in instance.GetComponentsInChildren<Animator>(true))
+        {
+            modelAnimator.enabled = false;   // a rigged weapon model's own Animator would move it out of the hand
+            Destroy(modelAnimator);
+        }
 
         WeaponGrip grip = instance.GetComponentInChildren<WeaponGrip>(true);
         Transform part = grip != null && grip.Model != null ? grip.Model : instance.transform;
-        Transform bone = animator.GetBoneTransform(grip != null ? grip.Hand : HumanBodyBones.RightHand);
+        Transform bone = WeaponGrip.FindAttachPoint(animator, grip != null ? grip.Hand : HumanBodyBones.RightHand);
         if (bone == null)
         {
             Destroy(instance);
             return null;
         }
+        bone = WeaponGrip.WeaponRoot(bone);
+        WeaponGrip.MakeRigid(part);
 
         Vector3 worldSize = part.lossyScale;
         part.SetParent(bone, false);
@@ -256,7 +270,11 @@ public class CharacterPreviewStage : MonoBehaviour
     void PreparePreview(GameObject model)
     {
         foreach (MonoBehaviour behaviour in model.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            string scriptNamespace = behaviour.GetType().Namespace;
+            if (scriptNamespace != null && scriptNamespace.StartsWith("UMA")) continue;   // UMA scripts build the character
             behaviour.enabled = false;
+        }
         foreach (Collider col in model.GetComponentsInChildren<Collider>(true))
             col.enabled = false;
         foreach (Rigidbody body in model.GetComponentsInChildren<Rigidbody>(true))
@@ -281,6 +299,31 @@ public class CharacterPreviewStage : MonoBehaviour
 
         TryGetBounds(model, out bounds);
         model.transform.position += Vector3.up * (modelRoot.position.y - bounds.min.y);
+    }
+
+    // A model that builds itself after spawning: waits until it has meshes, then scales it, puts it on the pedestal
+    // and gives it the weapon and the animation again
+    IEnumerator FitWhenBuilt(GameObject model)
+    {
+        float timeout = 10f;
+        while (model != null && timeout > 0f && !TryGetBounds(model, out _))
+        {
+            timeout -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+        if (model == null || !TryGetBounds(model, out _)) yield break;
+        yield return null;   // the skeleton and the Animator avatar are ready one frame later
+
+        model.transform.localScale = baseScales[model];
+        FitHeight(model);
+        baseScales[model] = model.transform.localScale;
+
+        if (model == currentModel)
+        {
+            popTime = 0f;
+            UpdatePop();
+            SetWeapon(lastWeapon);
+        }
     }
 
     static bool TryGetBounds(GameObject model, out Bounds bounds)

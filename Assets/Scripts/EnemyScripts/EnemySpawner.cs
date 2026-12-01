@@ -4,12 +4,19 @@ using UnityEngine.AI;
 
 // Keeps a set number of enemies alive inside a sphere. When one dies, a new one spawns at a random
 // spot inside the sphere: on the ground (NavMesh), never under the map, under objects or inside walls.
+// Infinite: it never runs out. Otherwise it spawns Total Enemies in all, then stops.
 // If the object has a SphereCollider, its size is the spawn area (it is made a trigger, so nothing collides with it).
 public class EnemySpawner : MonoBehaviour
 {
     [Header("Enemies")]
+    [Tooltip("Each spawn picks one of these at random (e.g. sword skeleton, archer skeleton, exploding zombie).")]
     [SerializeField] EnemyAI[] enemyPrefabs;
+    [Tooltip("How many enemies are alive at the same time.")]
     [SerializeField] int maxAlive = 5;
+    [Tooltip("On: it spawns forever. Off: it spawns Total Enemies in all, then stops.")]
+    [SerializeField] bool infinite = true;
+    [Tooltip("How many enemies this spawner makes in all when Infinite is off (enemies already in the scene do not count).")]
+    [SerializeField] int totalEnemies = 30;
     [Tooltip("Enemies already placed in the scene inside the sphere are counted too.")]
     [SerializeField] bool countExistingEnemies = true;
     [SerializeField] bool fillOnStart = true;
@@ -44,11 +51,17 @@ public class EnemySpawner : MonoBehaviour
     Camera playerCamera;
     float nextCheck;
     float respawnAt = -1f;
+    int spawnedCount;
 
     public int AliveCount
     {
         get { Prune(); return alive.Count; }
     }
+
+    // How many more it can spawn (int.MaxValue when infinite)
+    public int RemainingToSpawn => infinite ? int.MaxValue : Mathf.Max(0, totalEnemies - spawnedCount);
+    // Not infinite, everything is spawned and every enemy is dead
+    public bool Finished => !infinite && RemainingToSpawn == 0 && AliveCount == 0;
 
     void Awake()
     {
@@ -74,7 +87,7 @@ public class EnemySpawner : MonoBehaviour
         if (fillOnStart)
         {
             int guard = maxAlive * 2;
-            while (AliveCount < maxAlive && guard-- > 0)
+            while (AliveCount < maxAlive && RemainingToSpawn > 0 && guard-- > 0)
             {
                 if (TryFindSpawnPoint(out Vector3 point)) Spawn(point);
             }
@@ -86,7 +99,7 @@ public class EnemySpawner : MonoBehaviour
         if (Time.time < nextCheck) return;
         nextCheck = Time.time + checkInterval;
 
-        if (AliveCount >= maxAlive)
+        if (AliveCount >= maxAlive || RemainingToSpawn == 0)
         {
             respawnAt = -1f;
             return;
@@ -126,6 +139,7 @@ public class EnemySpawner : MonoBehaviour
         if (chosenPrefab == null) return;
 
         EnemyAI enemy = Instantiate(chosenPrefab, point, rotation);
+        spawnedCount++;
 
         if (roamInsideArea)
         {

@@ -48,7 +48,7 @@ public class PlayerAnimator : MonoBehaviour
     {
         if (animator == null || !animator.isActiveAndEnabled)
         {
-            animator = GetComponentInChildren<Animator>(true);
+            animator = FindCharacterAnimator();
             if (animator == null)
             {
                 if (!warnedMissing) Debug.LogWarning("PlayerAnimator: no Animator found on the character.");
@@ -72,6 +72,19 @@ public class PlayerAnimator : MonoBehaviour
             animator.runtimeAnimatorController = controller;
 
         return animator.runtimeAnimatorController != null;
+    }
+
+    // The character model's Animator: a Humanoid one, not the Animator of a weapon model (e.g. a rigged bow)
+    Animator FindCharacterAnimator()
+    {
+        Animator fallback = null;
+        foreach (Animator found in GetComponentsInChildren<Animator>(true))
+        {
+            if (found.GetComponentInParent<WeaponHolder>(true) != null) continue;
+            if (found.avatar != null && found.avatar.isHuman) return found;
+            if (fallback == null) fallback = found;
+        }
+        return fallback;
     }
 
     void OnEnable()  { movement.Jumped += OnJumped; }

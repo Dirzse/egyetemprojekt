@@ -118,8 +118,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponGrip
   model: {fileID: 5741680371292908965}
   hand: 17
-  position: {x: 0, y: 0, z: 0}
-  rotation: {x: 0, y: 0, z: 0}
+  position: {x: 0.298, y: -0.163, z: 0}
+  rotation: {x: 0, y: 0, z: 90}
   scale: {x: 0, y: 0, z: 0}
   onlyInThirdPerson: 1
 --- !u!1001 &5746278559400693733

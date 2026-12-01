@@ -31,6 +31,8 @@ public class Bow : Weapon
     [Header("Arrow on the string")]
     [Tooltip("Shows an arrow on the bow while the string is pulled (a copy of the Arrow Prefab, without physics).")]
     [SerializeField] bool showNockedArrow = true;
+    [Tooltip("Third person: moves the nocked arrow up (+) or down (-) from the string hand, in meters.")]
+    [SerializeField] float nockedArrowHeight = -0.2f;
     [Tooltip("First person: how far the arrow is pulled back at full draw (meters).")]
     [SerializeField] float pullBack = 0.25f;
 
@@ -87,6 +89,9 @@ public class Bow : Weapon
             chargeStart = -1f;
             nextUseTime = Time.time + cooldown;
         }
+
+        // Right click (aiming) also raises the bow: the character holds it drawn, ready to shoot
+        if (Anim) Anim.SetBool(BowDrawHash, IsAiming || IsDrawing);
     }
 
     void Fire(float charge)
@@ -146,7 +151,8 @@ public class Bow : Weapon
             Vector3 dir = bowHand.position - stringHand.position;
             if (dir.sqrMagnitude < 0.0001f) return;
             arrowTransform.rotation = Quaternion.LookRotation(dir, transform.root.up);
-            arrowTransform.position = stringHand.position - arrowTransform.TransformVector(0f, 0f, nockZ);
+            arrowTransform.position = stringHand.position - arrowTransform.TransformVector(0f, 0f, nockZ)
+                                      + transform.root.up * nockedArrowHeight;
         }
         else
         {

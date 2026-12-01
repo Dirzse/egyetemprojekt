@@ -60,6 +60,17 @@ public class CharacterData : ScriptableObject
     [Tooltip("Renderers of the model hidden while the outfit is on (matched by object name), e.g. the bare body parts the clothes cover.")]
     public string[] hideRenderers;
 
+    [Header("Hand sockets (where weapons are held)")]
+    [Tooltip("On: the RightHandSocket (sword, knife ...) is put at the position / rotation below, relative to the right hand bone. " +
+             "It is made when the model has none, and moved when it has one.")]
+    public bool overrideRightHandSocket;
+    public Vector3 rightHandSocketPosition;
+    public Vector3 rightHandSocketRotation;
+    [Tooltip("On: the LeftHandSocket (bow) is put at the position / rotation below, relative to the left hand bone.")]
+    public bool overrideLeftHandSocket;
+    public Vector3 leftHandSocketPosition;
+    public Vector3 leftHandSocketRotation;
+
     [Header("Speed")]
     public float walkSpeed = 5f;
     public float runSpeed = 12f;
@@ -131,6 +142,42 @@ public class CharacterData : ScriptableObject
         if (category == WeaponCategory.None) return unarmedWaitAfterEmote;
         WeaponAnimation entry = Find(category);
         return entry != null ? entry.waitAfterEmote : 0f;
+    }
+
+    // Puts the hand sockets of the given character model where this data says (only the ones turned on)
+    public void ApplyHandSockets(Animator animator)
+    {
+        if (animator == null || !animator.isHuman) return;
+        if (overrideRightHandSocket)
+            PlaceSocket(animator.GetBoneTransform(HumanBodyBones.RightHand), "RightHandSocket", rightHandSocketPosition, rightHandSocketRotation);
+        if (overrideLeftHandSocket)
+            PlaceSocket(animator.GetBoneTransform(HumanBodyBones.LeftHand), "LeftHandSocket", leftHandSocketPosition, leftHandSocketRotation);
+    }
+
+    static void PlaceSocket(Transform hand, string socketName, Vector3 position, Vector3 rotation)
+    {
+        if (hand == null) return;
+        Transform socket = null;
+        foreach (Transform child in hand.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == socketName)
+            {
+                socket = child;
+                break;
+            }
+        }
+        if (socket == null)
+        {
+            socket = new GameObject(socketName).transform;
+            socket.SetParent(hand, false);
+        }
+        else if (socket.parent != hand)
+        {
+            socket.SetParent(hand, false);
+        }
+        socket.localPosition = position;
+        socket.localRotation = Quaternion.Euler(rotation);
+        socket.localScale = Vector3.one;
     }
 
     WeaponAnimation Find(WeaponCategory category)
