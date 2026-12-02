@@ -1737,6 +1737,12 @@ MonoBehaviour:
   secondWeaponStage: {fileID: 0}
   secondWeaponNameText: {fileID: 0}
   secondWeaponPanel: {fileID: 0}
+  maps:
+  - {fileID: 11400000, guid: 7000b8082eb9a2143995c9be6288a763, type: 2}
+  - {fileID: 11400000, guid: 67ee90d75c589134abab675c7258a3fd, type: 2}
+  confirmButtonLabel: {fileID: 0}
+  confirmButtonText: READY
+  mapAccentColor: {r: 0.25, g: 0.75, b: 0.95, a: 1}
   maxHealthValue: 200
   maxDamageMultiplier: 2
   maxRunSpeed: 15
@@ -9238,7 +9244,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: START
+  m_text: READY
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

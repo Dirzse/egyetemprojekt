@@ -14,9 +14,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Maps/UtcaMap/UtcaMap.unity
     guid: 007e62232a34b8a45b0ab0205ad4af37
-  - enabled: 0
-    path: Assets/Scenes/Maps/Guns1.2.unity
-    guid: a3cecfc8c3ad27642ba89c5ac3a96c6d
+  - enabled: 1
+    path: Assets/Scenes/Maps/SivatagMap/SivatagMap.unity
+    guid: 3a25603a3473f4b40bd0db6ee10c7847
   m_configObjects:
     com.unity.adaptivePerformance.basic.provider_settings: {fileID: 11400000, guid: 4c0566c34de299847b66bd4f75b817bc, type: 2}
     com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: 803fdf7fe1e670641a0af2168dcf59b4, type: 2}
